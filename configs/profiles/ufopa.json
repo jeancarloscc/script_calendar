@@ -1,0 +1,17 @@
+{
+  "name": "ufopa",
+  "mappings": {
+    "title": 0,
+    "date": 1
+  },
+  "date_parsing": {
+    "interval_patterns": [
+      "(?P<start>\\d{1,2}/\\d{1,2}/\\d{4})\\s*(?:a|e|até|-)\\s*(?P<end>\\d{1,2}/\\d{1,2}/\\d{4})"
+    ],
+    "single_date_pattern": "\\d{1,2}/\\d{1,2}/\\d{4}"
+  },
+  "options": {
+    "skip_rows_keywords": ["ATIVIDADES"],
+    "fallback_month_from_end": true
+  }
+}
