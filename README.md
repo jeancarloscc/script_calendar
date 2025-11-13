@@ -6,10 +6,6 @@
 ![GitHub open issues](https://img.shields.io/github/issues/jeancarloscc/script_calendar?style=for-the-badge)
 ![GitHub open pull requests](https://img.shields.io/github/issues-pr/jeancarloscc/script_calendar?style=for-the-badge)
 
-<div align="center">
-  <img src="https://raw.githubusercontent.com/jeancarloscc/script_calendar/main/docs/screenshot.png" alt="Script Calendar Preview" width="600">
-</div>
-
 > Sistema automatizado para extração de eventos de PDFs e sincronização com Google Calendar. Converte cronogramas em formato PDF para eventos do calendário automaticamente, com suporte para detecção inteligente de colunas e atualização de eventos existentes.
 
 ## 🎯 Sobre o Projeto
@@ -280,6 +276,5 @@ Esse projeto está sob licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais
 
 <div align="center">
   <p>Desenvolvido com ❤️ por <a href="https://github.com/jeancarloscc">Jean Carlos</a></p>
-  <p>Seguindo princípios de <b>Clean Code</b> e <b>Clean Architecture</b></p>
 </div>
 
