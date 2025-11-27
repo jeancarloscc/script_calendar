@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Iterable, List, Dict, Optional, Any
 import uuid
+import re
 
 from script_calendar.core.entities.event import Event
 
@@ -73,6 +74,47 @@ def _to_datetime(date_str: str) -> datetime:
         ValueError: If string doesn't match DD/MM/YYYY format
     """
     return datetime.strptime(date_str.strip(), "%d/%m/%Y")
+
+
+def _extract_time_range(raw: str) -> (Optional[str], Optional[str]):
+    """Extract a time or time-range from a raw string.
+
+    Returns tuple (start_time_str, end_time_str) where each is normalized to 'HH:MM'.
+    Supports:
+      - hour:minute forms: '08:30', '8:30', '08h30'
+      - hour-only forms: '15h', '8h' (normalized to '15:00', '08:00')
+      - ranges: '08:30-10:00', '8h-10h', '08h30 - 10h'
+    """
+    if not raw:
+        return None, None
+
+    def _norm_token(s: str) -> str:
+        s = s.strip().lower().replace('h', ':')
+        if ':' not in s:
+            # hour only
+            return f"{int(s):02d}:00"
+        hh, mm = s.split(':', 1)
+        mm = mm or '00'
+        return f"{int(hh):02d}:{int(mm):02d}"
+
+    # try range first; ensure we don't accidentally match the day part of a date
+    range_rx = re.compile(
+        r"(?:^|\s)(?P<t1>\d{1,2}(?:[:h]\d{2}|h)?)(?!/)\s*(?:-|–|—|a|até|to)\s*(?P<t2>\d{1,2}(?:[:h]\d{2}|h)?)(?:\s|$)", re.IGNORECASE)
+    m = range_rx.search(raw)
+    if m:
+        t1 = _norm_token(m.group('t1'))
+        t2 = _norm_token(m.group('t2'))
+        return t1, t2
+
+    # single time: require boundary and avoid matching date day (e.g., '01/03/2025')
+    single_rx = re.compile(
+        r"(?:^|\s)(?P<t>\d{1,2}(?:[:h]\d{2}|h)?)(?!/)(?:\s|$|[,;])", re.IGNORECASE)
+    m2 = single_rx.search(raw)
+    if m2:
+        t = _norm_token(m2.group('t'))
+        return t, None
+
+    return None, None
 
 
 def extract_events_from_table_rows(rows: Iterable[List[Optional[str]]]) -> List[Event]:
@@ -193,6 +235,32 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
             end_dt = _to_datetime(end_s)
         except Exception:
             end_dt = start_dt
+
+        # extract time or time-range from the original raw_date string
+        tstart_s, tend_s = _extract_time_range(raw_date)
+        if tstart_s:
+            try:
+                h, m = (int(x) for x in tstart_s.split(':'))
+                start_dt = start_dt.replace(hour=h, minute=m)
+            except Exception:
+                pass
+
+            if tend_s:
+                try:
+                    h2, m2 = (int(x) for x in tend_s.split(':'))
+                    end_dt = end_dt.replace(hour=h2, minute=m2)
+                except Exception:
+                    pass
+            else:
+                # no end time provided; if the parsed end date is the same day as
+                # the start date, default to a 1-hour duration. Otherwise leave
+                # the end date as-is (multi-day interval).
+                try:
+                    if end_dt.date() == start_dt.date():
+                        end_dt = start_dt + timedelta(hours=1)
+                except Exception:
+                    # fallback conservative behavior
+                    end_dt = start_dt + timedelta(hours=1)
 
         evt = Event(id=str(uuid.uuid4()), title=title,
                     start=start_dt, end=end_dt)

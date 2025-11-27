@@ -14,7 +14,7 @@ class GoogleCalendarAdapter:
     required packages are not installed.
     """
 
-    def __init__(self, calendar_id: str, credentials_file: Optional[str] = None):
+    def __init__(self, calendar_id: str, credentials_file: Optional[str] = None, timezone: str = "UTC"):
         try:
             from google.oauth2 import service_account  # type: ignore
             from googleapiclient.discovery import build  # type: ignore
@@ -24,6 +24,8 @@ class GoogleCalendarAdapter:
 
         self.calendar_id = calendar_id
         self.credentials_file = credentials_file
+        # IANA timezone name used when sending dateTime values to the API
+        self.timezone = timezone
         self._service = None
 
     def _get_service(self):
@@ -45,33 +47,66 @@ class GoogleCalendarAdapter:
     def add(self, event: Event) -> None:
         """Insert a new event into the calendar (no duplicate check)."""
         svc = self._get_service()
+        # If Event contains time-of-day (non-midnight), send dateTime with timezone.
+        # Otherwise, send an all-day event using 'date' fields.
+        has_time = not (
+            event.start.hour == 0 and event.start.minute == 0 and event.start.second == 0)
 
-        # For all-day events, Calendar API expects 'date' fields (no time)
-        start_date = event.start.strftime("%Y-%m-%d")
-        end_date = (event.end + timedelta(days=1)).strftime("%Y-%m-%d") if event.end else (
-            event.start + timedelta(days=1)).strftime("%Y-%m-%d")
+        if has_time:
+            start_dt = event.start.replace(microsecond=0).isoformat()
+            if event.end:
+                end_dt = event.end.replace(microsecond=0).isoformat()
+            else:
+                # default to 1 hour duration when no end provided
+                end_dt = (event.start + timedelta(hours=1)
+                          ).replace(microsecond=0).isoformat()
 
-        body = {
-            "summary": event.title,
-            "start": {"date": start_date},
-            "end": {"date": end_date},
-        }
+            body = {
+                "summary": event.title,
+                "start": {"dateTime": start_dt, "timeZone": self.timezone},
+                "end": {"dateTime": end_dt, "timeZone": self.timezone},
+            }
+        else:
+            # all-day event: Google expects end date to be the day after the last day
+            start_date = event.start.strftime("%Y-%m-%d")
+            end_date = (event.end + timedelta(days=1)).strftime("%Y-%m-%d") if event.end else (
+                event.start + timedelta(days=1)).strftime("%Y-%m-%d")
+            body = {
+                "summary": event.title,
+                "start": {"date": start_date},
+                "end": {"date": end_date},
+            }
 
         svc.events().insert(calendarId=self.calendar_id, body=body).execute()
 
     def update(self, event_id: str, event: Event) -> None:
         """Update an existing event by its Google Calendar event ID."""
         svc = self._get_service()
+        has_time = not (
+            event.start.hour == 0 and event.start.minute == 0 and event.start.second == 0)
 
-        start_date = event.start.strftime("%Y-%m-%d")
-        end_date = (event.end + timedelta(days=1)).strftime("%Y-%m-%d") if event.end else (
-            event.start + timedelta(days=1)).strftime("%Y-%m-%d")
+        if has_time:
+            start_dt = event.start.replace(microsecond=0).isoformat()
+            if event.end:
+                end_dt = event.end.replace(microsecond=0).isoformat()
+            else:
+                end_dt = (event.start + timedelta(hours=1)
+                          ).replace(microsecond=0).isoformat()
 
-        body = {
-            "summary": event.title,
-            "start": {"date": start_date},
-            "end": {"date": end_date},
-        }
+            body = {
+                "summary": event.title,
+                "start": {"dateTime": start_dt, "timeZone": self.timezone},
+                "end": {"dateTime": end_dt, "timeZone": self.timezone},
+            }
+        else:
+            start_date = event.start.strftime("%Y-%m-%d")
+            end_date = (event.end + timedelta(days=1)).strftime("%Y-%m-%d") if event.end else (
+                event.start + timedelta(days=1)).strftime("%Y-%m-%d")
+            body = {
+                "summary": event.title,
+                "start": {"date": start_date},
+                "end": {"date": end_date},
+            }
 
         svc.events().update(
             calendarId=self.calendar_id,

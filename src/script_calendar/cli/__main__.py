@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
         "--calendar-id", help="Google Calendar ID to use when sending events")
     parser.add_argument(
         "--profile", help="Path to JSON profile describing columns/format")
+    parser.add_argument(
+        "--timezone", help="Timezone (IANA) used for timed events, e.g. America/Belem", default="UTC")
     parser.add_argument("--interactive-map", action="store_true",
                         help="Interactively map columns from the PDF and optionally save a profile")
     parser.add_argument(
@@ -112,15 +114,29 @@ def main(argv: list[str] | None = None) -> int:
     # preview / output
     print(
         f"Parsed {len(events)} events from {args.pdf} (dry-run={args.dry_run})")
+
+    def _format_dt(ev_dt):
+        if ev_dt is None:
+            return 'n/a'
+        if not (ev_dt.hour == 0 and ev_dt.minute == 0 and ev_dt.second == 0):
+            return ev_dt.isoformat()
+        return ev_dt.date().isoformat()
+
     for e in events:
-        print(f"- {e.title}: {e.start.date()} -> {e.end.date() if e.end else 'n/a'}")
+        print(f"- {e.title}: {_format_dt(e.start)} -> {_format_dt(e.end)}")
     if args.output:
         try:
-            out = [
-                {"id": ev.id, "title": ev.title, "start": ev.start.strftime(
-                    "%Y-%m-%d"), "end": ev.end.strftime("%Y-%m-%d") if ev.end else None}
-                for ev in events
-            ]
+            def _serialize(ev):
+                def fmt(dt):
+                    if dt is None:
+                        return None
+                    if not (dt.hour == 0 and dt.minute == 0 and dt.second == 0):
+                        return dt.isoformat()
+                    return dt.strftime("%Y-%m-%d")
+
+                return {"id": ev.id, "title": ev.title, "start": fmt(ev.start), "end": fmt(ev.end)}
+
+            out = [_serialize(ev) for ev in events]
             with open(args.output, "w", encoding="utf8") as f:
                 json.dump(out, f, indent=2, ensure_ascii=False)
             print(f"Wrote preview to {args.output}")
@@ -140,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
     adapter = GoogleCalendarAdapter(
-        calendar_id=args.calendar_id, credentials_file=args.credentials)
+        calendar_id=args.calendar_id, credentials_file=args.credentials, timezone=args.timezone)
 
     if args.test_connection:
         try:
@@ -170,13 +186,13 @@ def main(argv: list[str] | None = None) -> int:
                 adapter.update(found[0]["id"], e)
                 updated += 1
                 print(
-                    f"{e.start.date()} - {e.end.date() if e.end else 'n/a'} | {e.title} - updated")
+                    f"{_format_dt(e.start)} - {_format_dt(e.end)} | {e.title} - updated")
             else:
                 # Insert new event
                 adapter.add(e)
                 inserted += 1
                 print(
-                    f"{e.start.date()} - {e.end.date() if e.end else 'n/a'} | {e.title} - inserted")
+                    f"{_format_dt(e.start)} - {_format_dt(e.end)} | {e.title} - inserted")
 
         except Exception as exc:
             failed += 1
