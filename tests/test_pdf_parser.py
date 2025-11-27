@@ -45,3 +45,54 @@ def test_auto_map_from_rows():
     assert "title" in mapping and "date" in mapping
     assert mapping["title"] == 0
     assert mapping["date"] == 1
+
+
+def test_extract_events_with_time_single():
+    rows = [make_row("Reunião", "01/03/2025 08:30")]
+    profile = {"mappings": {"title": 0, "date": 1},
+               "date_parsing": {}, "options": {}}
+    events = extract_events(rows, profile=profile)
+    assert len(events) == 1
+    assert events[0].start == datetime(2025, 3, 1, 8, 30)
+    # default duration 1 hour
+    assert events[0].end == datetime(2025, 3, 1, 9, 30)
+
+
+def test_extract_events_with_time_range():
+    rows = [make_row("Aula", "10/04/2025 08:30-10:00")]
+    profile = {"mappings": {"title": 0, "date": 1},
+               "date_parsing": {"interval_patterns": ["(?P<start>\\d{1,2}/\\d{1,2}/\\d{4})\\s*(?:a|e|até|-)\\s*(?P<end>\\d{1,2}/\\d{1,2}/\\d{4})"]}, "options": {}}
+    events = extract_events(rows, profile=profile)
+    assert len(events) == 1
+    assert events[0].start == datetime(2025, 4, 10, 8, 30)
+    assert events[0].end == datetime(2025, 4, 10, 10, 0)
+
+
+def test_extract_events_with_h_format():
+    rows = [make_row("Sessão", "05/05/2025 8h30")]
+    profile = {"mappings": {"title": 0, "date": 1},
+               "date_parsing": {}, "options": {}}
+    events = extract_events(rows, profile=profile)
+    assert len(events) == 1
+    assert events[0].start == datetime(2025, 5, 5, 8, 30)
+    assert events[0].end == datetime(2025, 5, 5, 9, 30)
+
+
+def test_extract_events_with_hour_only_single():
+    rows = [make_row("Palestra", "12/06/2025 15h")]
+    profile = {"mappings": {"title": 0, "date": 1},
+               "date_parsing": {}, "options": {}}
+    events = extract_events(rows, profile=profile)
+    assert len(events) == 1
+    assert events[0].start == datetime(2025, 6, 12, 15, 0)
+    assert events[0].end == datetime(2025, 6, 12, 16, 0)
+
+
+def test_extract_events_with_hour_only_range():
+    rows = [make_row("Oficina", "20/07/2025 8h-10h")]
+    profile = {"mappings": {"title": 0, "date": 1},
+               "date_parsing": {}, "options": {}}
+    events = extract_events(rows, profile=profile)
+    assert len(events) == 1
+    assert events[0].start == datetime(2025, 7, 20, 8, 0)
+    assert events[0].end == datetime(2025, 7, 20, 10, 0)
