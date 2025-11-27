@@ -809,4 +809,4 @@ zstd = ["zstandard (>=0.18.0)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12"
-content-hash = "b0593510b11b652feaefa054ef3146a88778192cda4750db6d788438a970acd0"
+content-hash = "b2d3665c7f09f6e3aafe5c1abe09ceb64f7c0a622d2d2d5d9a82a08b989ef7ca"
