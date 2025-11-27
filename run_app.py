@@ -19,7 +19,7 @@ import argparse
 from pathlib import Path
 
 # Configurações padrão do notebook
-DEFAULT_CAL_ID = "e1206a40fa6c69fca43375e5ff57c7198d35fd0ed0fc674a1e5be4d5c93439b2@group.calendar.google.com"
+DEFAULT_CAL_ID = "a71c309271c43a1150370ece1908627bc18cd991cee26ebd7eb16e91976a7100@group.calendar.google.com"
 DEFAULT_PDF_FILE = "cronograma_ufopa.pdf"
 DEFAULT_CREDENTIALS_FILE = "credencial.json"
 DEFAULT_TIMEZONE = "America/Belem"
@@ -128,7 +128,8 @@ def main():
     try:
         adapter = GoogleCalendarAdapter(
             calendar_id=CAL_ID,
-            credentials_file=CREDENTIALS_FILE
+            credentials_file=CREDENTIALS_FILE,
+            timezone=TIMEZONE,
         )
 
         # Testar conexão
