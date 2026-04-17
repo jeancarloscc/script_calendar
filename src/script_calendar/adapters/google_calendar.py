@@ -65,6 +65,7 @@ class GoogleCalendarAdapter:
                 "summary": event.title,
                 "start": {"dateTime": start_dt, "timeZone": self.timezone},
                 "end": {"dateTime": end_dt, "timeZone": self.timezone},
+                "iCalUID": event.title,  # Use title as unique identifier
             }
         else:
             # all-day event: Google expects end date to be the day after the last day
@@ -75,6 +76,7 @@ class GoogleCalendarAdapter:
                 "summary": event.title,
                 "start": {"date": start_date},
                 "end": {"date": end_date},
+                "iCalUID": event.title,  # Use title as unique identifier
             }
 
         svc.events().insert(calendarId=self.calendar_id, body=body).execute()
@@ -117,13 +119,28 @@ class GoogleCalendarAdapter:
     def find_by_summary(self, summary: str):
         """Find events by summary (title). Returns list of matching calendar events."""
         svc = self._get_service()
-        # Use iCalUID approach like the notebook (using summary as UID)
+        
+        # First try: Use iCalUID approach (for events created with iCalUID)
         result = svc.events().list(
             calendarId=self.calendar_id,
             iCalUID=summary,
-            showDeleted=True
+            showDeleted=False
         ).execute()
-        return result.get("items", [])
+        
+        items = result.get("items", [])
+        if items:
+            return items
+        
+        # Second try: Text search as fallback (for older events without iCalUID)
+        result = svc.events().list(
+            calendarId=self.calendar_id,
+            q=summary,
+            showDeleted=False
+        ).execute()
+        
+        # Filter to exact matches only
+        items = result.get("items", [])
+        return [item for item in items if item.get("summary") == summary]
 
     def list(self):
         svc = self._get_service()

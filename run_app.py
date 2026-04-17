@@ -19,8 +19,8 @@ import argparse
 from pathlib import Path
 
 # Configurações padrão do notebook
-DEFAULT_CAL_ID = "a71c309271c43a1150370ece1908627bc18cd991cee26ebd7eb16e91976a7100@group.calendar.google.com"
-DEFAULT_PDF_FILE = "cronograma_ufopa.pdf"
+DEFAULT_CAL_ID = "dad1e491c98a88fdfd35d66f3b263c24313e9421e6290f5aaf2e8dd2b1bc73ef@group.calendar.google.com"
+DEFAULT_PDF_FILE = "cronograma_ufra.pdf"
 DEFAULT_CREDENTIALS_FILE = "credencial.json"
 DEFAULT_TIMEZONE = "America/Belem"
 

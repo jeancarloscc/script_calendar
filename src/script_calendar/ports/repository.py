@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Protocol, Iterable
+from typing import Protocol, Iterable, Optional
 
 from script_calendar.core.entities.event import Event
 
@@ -16,4 +16,12 @@ class EventRepository(Protocol):
         ...
 
     def list(self) -> Iterable[Event]:
+        ...
+
+    def find_by_title(self, title: str) -> Optional[Event]:
+        """Find an event by its title. Returns None if not found."""
+        ...
+
+    def update(self, event: Event) -> None:
+        """Update an existing event. Finds by event.id and replaces it."""
         ...

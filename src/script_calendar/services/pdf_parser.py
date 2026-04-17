@@ -324,16 +324,42 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
     """
     if title_keywords is None:
         title_keywords = ["ATIVIDADES", "ATIVIDADE",
-                          "DISCIPLINA", "EVENTO", "DISCIP"]
+                          "DISCIPLINA", "Evento", "DISCIP"]
     if date_keywords is None:
         date_keywords = ["PERÍODO", "PERIODO", "DATA", "DATAS"]
 
     import difflib
+    import re
 
     # collect sample rows as strings per column
     cols_text: Dict[int, str] = {}
     rows_list = list(rows)
-    for r in rows_list[:sample_rows]:
+    
+    # Skip pure header rows and collect content rows
+    content_rows = []
+    for r in rows_list[:sample_rows * 2]:
+        if not r:
+            continue
+        # Skip rows that are just headers (only contain keywords or mostly empty)
+        non_empty = [c for c in r if c and c.strip()]
+        if non_empty and len(non_empty) <= 2:  # Likely a header row
+            all_keywords = all(
+                any(kw.upper() in (c or "").upper() for kw in title_keywords + date_keywords)
+                for c in non_empty
+            )
+            if all_keywords:
+                continue  # Skip this header row
+        
+        content_rows.append(r)
+        if len(content_rows) >= sample_rows:
+            break
+    
+    if not content_rows:
+        # fallback to original behavior
+        content_rows = rows_list[:sample_rows]
+    
+    # Now collect text from content rows
+    for r in content_rows:
         for idx, cell in enumerate(r):
             if cell is None:
                 continue
@@ -341,6 +367,11 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
 
     if not cols_text:
         return None
+
+    def has_date_pattern(text: str) -> bool:
+        """Check if text contains date patterns like DD/MM/YYYY."""
+        date_pattern = r'\d{1,2}/\d{1,2}/\d{4}'
+        return bool(re.search(date_pattern, text))
 
     def best_score(text: str, keywords: List[str]) -> float:
         txt = text.upper()
@@ -360,6 +391,11 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
     for idx, text in cols_text.items():
         tscore = best_score(text, title_keywords)
         dscore = best_score(text, date_keywords)
+        
+        # Boost date score significantly if column contains actual date patterns
+        if has_date_pattern(text):
+            dscore = max(dscore, 0.95)  # Very high confidence for actual date data
+        
         scores.append((idx, tscore, dscore))
 
     # pick best title and best date column by score
