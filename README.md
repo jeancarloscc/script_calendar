@@ -211,6 +211,10 @@ script_calendar/
 │   └── cli/               # CLI interface
 ├── tests/                 # Unit tests
 ├── configs/               # Configuration profiles
+├── cronogramas/           # PDFs/CSVs de entrada (ignorado pelo git)
+├── secrets/               # credencial.json da service account (ignorado pelo git)
+├── notebooks/             # Notebook original (script_calender.ipynb)
+├── tools/                 # Scripts auxiliares (preview, debug, exemplos)
 ├── run_app.py            # Main application script
 ├── pyproject.toml        # Dependencies and metadata
 └── README.md             # This file

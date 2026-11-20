@@ -1,7 +1,12 @@
 # Created by https://www.toptal.com/developers/gitignore/api/python
 # Edit at https://www.toptal.com/developers/gitignore?templates=python
 
+# Dados locais: cronogramas de entrada e credenciais (nunca versionar)
+cronogramas/
+secrets/
 credencial.json
+# chaves de service account soltas na raiz
+/*.json
 
 ### Python ###
 # Byte-compiled / optimized / DLL files
