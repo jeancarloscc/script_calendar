@@ -116,6 +116,11 @@ class GoogleCalendarAdapter:
             body=body
         ).execute()
 
+    def delete(self, event_id: str) -> None:
+        """Delete an event by its Google Calendar event ID."""
+        svc = self._get_service()
+        svc.events().delete(calendarId=self.calendar_id, eventId=event_id).execute()
+
     def find_by_summary(self, summary: str):
         """Find events by summary (title). Returns list of matching calendar events."""
         svc = self._get_service()

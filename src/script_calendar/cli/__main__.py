@@ -15,6 +15,7 @@ from script_calendar.core.entities.event import Event
 from script_calendar.core.usecases.event_service import EventService
 from script_calendar.services.pdf_parser import extract_events_from_pdf, extract_events_from_table_rows
 from script_calendar.services.pdf_parser import extract_table_rows_from_pdf, extract_events, auto_map_from_rows
+from script_calendar.services.csv_reader import extract_events_from_csv
 import json
 
 
@@ -37,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Import events from a PDF to a repository")
     parser.add_argument(
-        "pdf", nargs="?", help="Path to PDF file", default=_guess_pdf_path())
+        "pdf", nargs="?", help="Path to PDF or CSV file (columns: title,start,end)", default=_guess_pdf_path())
     parser.add_argument("--dry-run", action="store_true",
                         help="Don't send to external services; just print parsed events")
     parser.add_argument(
@@ -59,57 +60,72 @@ def main(argv: list[str] | None = None) -> int:
                         help="Test Google Calendar credentials and calendar-id only (no events sent)")
     args = parser.parse_args(argv)
 
-    # parse PDF rows first (so we can apply profiles or interactive mapping)
-    try:
-        rows = extract_table_rows_from_pdf(args.pdf)
-    except RuntimeError as e:
-        print(str(e))
-        print("pdfplumber not installed or PDF could not be parsed. Ensure pdfplumber is installed and the file exists.")
-        return 2
-
-    profile = None
-    if args.interactive_map:
-        # interactive mapping: show sample rows and ask user for column indices
-        _print_table_sample(rows)
-        try:
-            title_idx = int(
-                input("Which column index contains the event title? "))
-            date_idx = int(
-                input("Which column index contains the date/period? "))
-        except Exception:
-            print("Invalid input; aborting interactive mapping.")
-            return 4
-        profile = {"mappings": {"title": title_idx, "date": date_idx},
-                   "date_parsing": {}, "options": {}}
-        if args.save_profile:
-            try:
-                with open(args.save_profile, "w", encoding="utf8") as f:
-                    json.dump(profile, f, indent=2, ensure_ascii=False)
-                print(f"Saved profile to {args.save_profile}")
-            except Exception as exc:
-                print("Failed to save profile:", exc)
-
-    elif args.profile:
-        try:
-            with open(args.profile, "r", encoding="utf8") as f:
-                profile = json.load(f)
-        except Exception as exc:
-            print("Failed to load profile:", exc)
-            return 5
-
-    # try automatic mapping if no profile
-    if not profile:
-        auto = auto_map_from_rows(rows)
-        if auto:
-            profile = {"mappings": auto, "date_parsing": {}, "options": {}}
-            print(f"Auto-detected columns: {profile['mappings']}")
-
-    # now extract events using the profile if available
-    if profile:
-        events = extract_events(rows, profile=profile)
+    if args.pdf.lower().endswith(".csv"):
+        events = extract_events_from_csv(args.pdf)
     else:
-        # fallback -- use the previous logic which assumes standard columns
-        events = extract_events_from_pdf(args.pdf)
+        # if a profile is given up-front, load it early so its pdf_text_x_tolerance
+        # option (if any) can be applied to the initial table extraction
+        preloaded_profile = None
+        if args.profile:
+            try:
+                with open(args.profile, "r", encoding="utf8") as f:
+                    preloaded_profile = json.load(f)
+            except Exception as exc:
+                print("Failed to load profile:", exc)
+                return 5
+
+        text_x_tolerance = None
+        if preloaded_profile:
+            text_x_tolerance = preloaded_profile.get(
+                "options", {}).get("pdf_text_x_tolerance")
+
+        # parse PDF rows first (so we can apply profiles or interactive mapping)
+        try:
+            rows = extract_table_rows_from_pdf(
+                args.pdf, text_x_tolerance=text_x_tolerance)
+        except RuntimeError as e:
+            print(str(e))
+            print("pdfplumber not installed or PDF could not be parsed. Ensure pdfplumber is installed and the file exists.")
+            return 2
+
+        profile = None
+        if args.interactive_map:
+            # interactive mapping: show sample rows and ask user for column indices
+            _print_table_sample(rows)
+            try:
+                title_idx = int(
+                    input("Which column index contains the event title? "))
+                date_idx = int(
+                    input("Which column index contains the date/period? "))
+            except Exception:
+                print("Invalid input; aborting interactive mapping.")
+                return 4
+            profile = {"mappings": {"title": title_idx, "date": date_idx},
+                       "date_parsing": {}, "options": {}}
+            if args.save_profile:
+                try:
+                    with open(args.save_profile, "w", encoding="utf8") as f:
+                        json.dump(profile, f, indent=2, ensure_ascii=False)
+                    print(f"Saved profile to {args.save_profile}")
+                except Exception as exc:
+                    print("Failed to save profile:", exc)
+
+        elif args.profile:
+            profile = preloaded_profile
+
+        # try automatic mapping if no profile
+        if not profile:
+            auto = auto_map_from_rows(rows)
+            if auto:
+                profile = {"mappings": auto, "date_parsing": {}, "options": {}}
+                print(f"Auto-detected columns: {profile['mappings']}")
+
+        # now extract events using the profile if available
+        if profile:
+            events = extract_events(rows, profile=profile)
+        else:
+            # fallback -- use the previous logic which assumes standard columns
+            events = extract_events_from_pdf(args.pdf)
 
     # preview / output
     print(

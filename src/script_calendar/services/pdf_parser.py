@@ -173,6 +173,7 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
             continue
 
         # determine title and raw_date using profile mapping if present
+        raw_date_end = None
         if mappings and "title" in mappings and "date" in mappings:
             try:
                 title = (row[mappings["title"]] or "").strip()
@@ -182,6 +183,11 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
                 raw_date = row[mappings["date"]]
             except Exception:
                 raw_date = None
+            if "date_end" in mappings:
+                try:
+                    raw_date_end = row[mappings["date_end"]]
+                except Exception:
+                    raw_date_end = None
         else:
             # fallback: assume title at col 0, date at col 1
             title = (row[0] or "").strip()
@@ -190,19 +196,34 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
         if not raw_date:
             continue
 
+        # collapse embedded newlines from multi-line table cells
+        title = " ".join(title.split())
         raw_date = raw_date.strip()
+        raw_date_end = raw_date_end.strip() if raw_date_end else None
 
-        # Try interval regexes first
         start_s = None
         end_s = None
         matched = False
-        for rx in interval_regexes:
-            m = rx.search(raw_date)
-            if m:
-                start_s = m.groupdict().get("start")
-                end_s = m.groupdict().get("end")
+
+        # A separate end-date column (e.g. start/end in different table
+        # columns rather than a single "start a end" string) takes priority.
+        if raw_date_end:
+            m_start = single_regex.search(raw_date)
+            m_end = single_regex.search(raw_date_end)
+            if m_start:
+                start_s = m_start.group(0)
+                end_s = m_end.group(0) if m_end else start_s
                 matched = True
-                break
+
+        # Try interval regexes next
+        if not matched:
+            for rx in interval_regexes:
+                m = rx.search(raw_date)
+                if m:
+                    start_s = m.groupdict().get("start")
+                    end_s = m.groupdict().get("end")
+                    matched = True
+                    break
 
         if not matched:
             # try delimiter detection (old behavior)
@@ -292,8 +313,14 @@ def extract_events_from_pdf(path: str) -> List[Event]:
     return extract_events_from_table_rows(rows)
 
 
-def extract_table_rows_from_pdf(path: str) -> List[List[Optional[str]]]:
+def extract_table_rows_from_pdf(path: str, text_x_tolerance: Optional[float] = None) -> List[List[Optional[str]]]:
     """Return raw table rows extracted from a PDF using pdfplumber.
+
+    text_x_tolerance overrides pdfplumber's word-gap detection (default 3).
+    Some PDFs position words with gaps narrower than the default tolerance,
+    causing adjacent words to be merged together (e.g. "PublicaçãodoEdital"
+    instead of "Publicação do Edital"). Lowering this value (e.g. to 1) fixes
+    that without affecting PDFs that already extract correctly.
 
     Raises RuntimeError if pdfplumber is not available or file can't be opened.
     """
@@ -303,10 +330,15 @@ def extract_table_rows_from_pdf(path: str) -> List[List[Optional[str]]]:
         raise RuntimeError(
             "pdfplumber is required to parse PDF files") from exc
 
+    table_settings = None
+    if text_x_tolerance is not None:
+        table_settings = {"text_x_tolerance": text_x_tolerance}
+
     rows: List[List[Optional[str]]] = []
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
-            table = page.extract_table()
+            table = page.extract_table(
+                table_settings) if table_settings else page.extract_table()
             if table:
                 rows.extend(table)
     return rows

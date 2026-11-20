@@ -11,17 +11,18 @@ Uso:
     python run_app.py
     python run_app.py --calendar-id SEU_CALENDAR_ID
     python run_app.py --pdf outro_arquivo.pdf --calendar-id SEU_CALENDAR_ID
+    python run_app.py --pdf eventos.csv
 """
 from __future__ import annotations
 
-import sys
 import argparse
+import sys
 from pathlib import Path
 
 # Configurações padrão do notebook
-DEFAULT_CAL_ID = "dad1e491c98a88fdfd35d66f3b263c24313e9421e6290f5aaf2e8dd2b1bc73ef@group.calendar.google.com"
-DEFAULT_PDF_FILE = "cronograma_ufra.pdf"
-DEFAULT_CREDENTIALS_FILE = "credencial.json"
+DEFAULT_CAL_ID = "9bf4e3a774772f3424f20ead9158b325e38a224c3bf17a34f1ba632b8050d1e4@group.calendar.google.com"
+DEFAULT_PDF_FILE = "cronogramas/cronograma_maranhao.csv"
+DEFAULT_CREDENTIALS_FILE = "secrets/credencial.json"
 DEFAULT_TIMEZONE = "America/Belem"
 
 
@@ -35,7 +36,7 @@ def main():
     parser.add_argument(
         "--pdf",
         default=DEFAULT_PDF_FILE,
-        help=f"Arquivo PDF com cronograma (padrão: {DEFAULT_PDF_FILE})"
+        help=f"Arquivo PDF ou CSV (colunas: title,start,end) com cronograma (padrão: {DEFAULT_PDF_FILE})"
     )
     parser.add_argument(
         "--credentials",
@@ -81,6 +82,7 @@ def main():
     # Importar os módulos necessários
     try:
         from script_calendar.services.pdf_parser import extract_table_rows_from_pdf, extract_events, auto_map_from_rows
+        from script_calendar.services.csv_reader import extract_events_from_csv
         from script_calendar.adapters.google_calendar import GoogleCalendarAdapter
     except ImportError as e:
         print(f"❌ Erro ao importar módulos: {e}")
@@ -93,18 +95,21 @@ def main():
     # 1. Extrair eventos do PDF
     print("📖 Extraindo eventos do PDF...")
     try:
-        rows = extract_table_rows_from_pdf(PDF_FILE)
-        print(f"   Encontradas {len(rows)} linhas na tabela")
-
-        # Auto-detectar colunas
-        auto_map = auto_map_from_rows(rows)
-        if auto_map:
-            profile = {"mappings": auto_map, "date_parsing": {}, "options": {}}
-            print(f"   Auto-detectado: {auto_map}")
+        if PDF_FILE.lower().endswith(".csv"):
+            events = extract_events_from_csv(PDF_FILE)
         else:
-            profile = None
+            rows = extract_table_rows_from_pdf(PDF_FILE)
+            print(f"   Encontradas {len(rows)} linhas na tabela")
 
-        events = extract_events(rows, profile=profile)
+            # Auto-detectar colunas
+            auto_map = auto_map_from_rows(rows)
+            if auto_map:
+                profile = {"mappings": auto_map, "date_parsing": {}, "options": {}}
+                print(f"   Auto-detectado: {auto_map}")
+            else:
+                profile = None
+
+            events = extract_events(rows, profile=profile)
         print(f"   ✅ {len(events)} eventos extraídos")
 
     except Exception as e:
