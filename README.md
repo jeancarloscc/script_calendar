@@ -88,7 +88,7 @@ O projeto não lê variáveis de ambiente: credenciais, ID do calendário e fuso
 
 ## ☕ Usando Script Calendar
 
-### CLI (`python -m script_calendar`)
+### CLI (`python -m script_calendar` ou `script-calendar`)
 
 ```bash
 # Pré-visualizar eventos com auto-detecção de colunas (não contata o Google)

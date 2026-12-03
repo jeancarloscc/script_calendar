@@ -11,4 +11,4 @@ Keep this file small — it re-exports the package version and a tiny helper.
 
 __all__ = ["__version__"]
 
-__version__ = "0.1.0"
+__version__ = "0.2.1"

@@ -70,5 +70,3 @@ flowchart LR
 - Datas só no formato `DD/MM/AAAA` por padrão; outros formatos exigem regex no profile.
 - O mapeamento interativo salva só `title` e `date` (sem `date_end` nem regex).
 - `run_app.py` não tem modo dry-run e exige o arquivo de credenciais.
-- O entry point `script-calendar` declarado em `pyproject.toml` aponta para `script_calendar.cli:main`, que não existe (falta `cli/__init__.py`); use `python -m script_calendar`.
-- `__version__` em `src/script_calendar/__init__.py` (`0.1.0`) diverge da versão do `pyproject.toml` (`0.2.0`).
