@@ -5,32 +5,32 @@
 ![GitHub open issues](https://img.shields.io/github/issues/jeancarloscc/script_calendar?style=for-the-badge)
 ![GitHub open pull requests](https://img.shields.io/github/issues-pr/jeancarloscc/script_calendar?style=for-the-badge)
 
-> Sistema automatizado para extração de eventos de PDFs e sincronização com Google Calendar. Converte cronogramas em formato PDF para eventos do calendário automaticamente, com suporte para detecção inteligente de colunas e atualização de eventos existentes.
+> Ferramenta de linha de comando que extrai eventos de cronogramas em PDF (ou CSV) e os envia para o Google Calendar, inserindo eventos novos e atualizando os que já existem.
 
 ## 🎯 Sobre o Projeto
 
-O **Script Calendar** é uma ferramenta que automatiza o processo tedioso de adicionar eventos de cronogramas em PDF para o Google Calendar. Desenvolvido seguindo princípios de **Clean Code** e **Clean Architecture**, o projeto oferece:
+O **Script Calendar** automatiza o processo tedioso de copiar eventos de cronogramas (editais, calendários acadêmicos) para o Google Calendar. Desenvolvido seguindo princípios de **Clean Code** e **Clean Architecture**, o projeto oferece:
 
-- 📄 **Extração automática** de eventos de PDFs com tabelas
+- 📄 **Extração automática** de eventos de tabelas em PDF (pdfplumber) ou de arquivos CSV
 - 🤖 **Detecção inteligente** de colunas (título e data) usando fuzzy matching
-- 🔄 **Sincronização bidirecional** - insere novos eventos e atualiza existentes
-- 🎨 **Profiles customizáveis** para diferentes formatos de PDF
-- 🧪 **Testado e documentado** - 100% dos testes passando
+- 🔄 **Sincronização** com o Google Calendar: insere eventos novos e atualiza os existentes (mesmo título)
+- 🕒 **Horários**: reconhece `08:30`, `08h30`, `15h` e intervalos como `08:30-10:00`
+- 🎨 **Profiles JSON** para formatos de PDF que a detecção automática não acerta
 
-> 💡 **Inspiração:** Este projeto foi baseado e inspirado no [pdf-calendar-scraper](https://github.com/caiofrota/pdf-calendar-scraper) de [Caio Frota](https://github.com/caiofrota), expandindo suas funcionalidades com arquitetura limpa, detecção automática de colunas e sincronização bidirecional.
+> 💡 **Inspiração:** Este projeto foi baseado e inspirado no [pdf-calendar-scraper](https://github.com/caiofrota/pdf-calendar-scraper) de [Caio Frota](https://github.com/caiofrota), expandindo suas funcionalidades com arquitetura limpa, detecção automática de colunas e atualização de eventos existentes.
 
-### Arquitetura
+### Como funciona
 
-Estrutura organizada seguindo princípios de Clean Architecture:
-
+```mermaid
+flowchart LR
+    A["Cronograma (PDF ou CSV)"] --> B["Linhas da tabela (pdfplumber)"]
+    B --> C["Mapeamento de colunas (profile ou auto-detecção)"]
+    C --> D["Eventos (Event)"]
+    A -- CSV --> D
+    D --> E["Google Calendar (insere ou atualiza)"]
 ```
-src/script_calendar/
-├── core/           # Entidades e casos de uso (business rules)
-├── ports/          # Interfaces (ports)
-├── adapters/       # Implementações concretas (adapters)
-├── services/       # Serviços de aplicação (PDF parsing)
-└── cli/            # Interface de linha de comando
-```
+
+Detalhes de módulos, fluxo e decisões técnicas em [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### Ajustes e melhorias
 
@@ -40,7 +40,8 @@ O projeto está em constante evolução e as próximas atualizações serão vol
 - [x] Auto-detecção de colunas (fuzzy matching)
 - [x] Sincronização com Google Calendar (insert/update)
 - [x] Profiles JSON para diferentes formatos
-- [x] Testes automatizados completos
+- [x] Entrada em CSV e coluna de data final separada nos profiles
+- [x] Testes automatizados
 - [ ] Suporte para PDFs escaneados (OCR)
 - [ ] Interface web (Flask/FastAPI)
 - [ ] CI/CD com GitHub Actions
@@ -48,100 +49,127 @@ O projeto está em constante evolução e as próximas atualizações serão vol
 
 ## 💻 Pré-requisitos
 
-Antes de começar, verifique se você atendeu aos seguintes requisitos:
+- **Python 3.12+** (`requires-python = ">=3.12"` no `pyproject.toml`)
+- **Poetry** para gerenciamento de dependências (ou pip)
+- Para enviar ao Google Calendar:
+  - projeto no **Google Cloud Console** com a Calendar API habilitada
+  - **Service Account** com a chave JSON baixada
 
-- **Python 3.9+** instalado
-- **Poetry** para gerenciamento de dependências (recomendado) ou pip
-- **Sistema operacional**: Linux, macOS ou Windows
-- **Google Cloud Console** com Calendar API habilitada (para integração)
-- **Service Account** do Google com credenciais JSON
+Sem credenciais, a CLI funciona em modo de pré-visualização (`--dry-run`).
 
 ## 🚀 Instalando Script Calendar
 
-### Linux e macOS:
-
 ```bash
-# Clone o repositório
 git clone https://github.com/jeancarloscc/script_calendar.git
 cd script_calendar
 
-# Instale com Poetry (recomendado)
+# Com Poetry (recomendado)
 poetry install
 
-# OU instale com pip
+# OU com pip
 pip install -e .
 ```
 
-### Windows:
-
-```bash
-# Clone o repositório
-git clone https://github.com/jeancarloscc/script_calendar.git
-cd script_calendar
-
-# Instale com Poetry (recomendado)
-poetry install
-
-# OU instale com pip
-pip install -e .
-```
+Os comandos são os mesmos em Linux, macOS e Windows.
 
 ### Configuração do Google Calendar
 
-1. Acesse [Google Cloud Console](https://console.cloud.google.com/)
+1. Acesse o [Google Cloud Console](https://console.cloud.google.com/)
 2. Crie um projeto ou selecione um existente
 3. Habilite a **Google Calendar API**
 4. Crie um **Service Account**
-5. Baixe as credenciais JSON
-6. Compartilhe seu calendário com o email do service account (permissão de edição)
+5. Baixe as credenciais JSON e salve em `secrets/credencial.json` (pasta ignorada pelo Git)
+6. Compartilhe seu calendário com o e-mail do service account (permissão de edição)
+7. Copie o **ID do calendário** (Configurações do calendário → Integrar agenda)
 
-> ⚠️ **IMPORTANTE**: Nunca comite o arquivo de credenciais no repositório! Use `.gitignore` e armazene em local seguro.
+> ⚠️ **IMPORTANTE**: Nunca comite o arquivo de credenciais no repositório. O `.gitignore` já ignora `secrets/`, `cronogramas/`, `credencial.json` e arquivos `*.json` soltos na raiz.
+
+O projeto não lê variáveis de ambiente: credenciais, ID do calendário e fuso horário são passados por argumento.
 
 ## ☕ Usando Script Calendar
 
-### Uso Básico
+### CLI (`python -m script_calendar`)
 
 ```bash
-# Modo dry-run (apenas visualiza eventos, não envia)
-poetry run python run_app.py --pdf cronograma.pdf
+# Pré-visualizar eventos com auto-detecção de colunas (não contata o Google)
+poetry run python -m script_calendar cronogramas/cronograma.pdf --dry-run
 
-# Enviar para Google Calendar (usando calendário primário)
-poetry run python run_app.py \
-  --pdf cronograma.pdf \
-  --credentials /caminho/para/credenciais.json \
-  --calendar-id "primary"
-```
-
-### Uso Avançado com CLI
-
-```bash
-# Dry-run com auto-detecção de colunas
-poetry run python -m script_calendar cronograma.pdf --dry-run
-
-# Usando profile customizado
-poetry run python -m script_calendar cronograma.pdf \
+# Usar um profile quando a auto-detecção escolhe as colunas erradas
+poetry run python -m script_calendar cronogramas/cronograma.pdf \
   --profile configs/profiles/ufopa.json \
   --dry-run
 
-# Mapeamento interativo de colunas
-poetry run python -m script_calendar cronograma.pdf \
+# Salvar a pré-visualização em JSON
+poetry run python -m script_calendar cronogramas/cronograma.pdf --dry-run --output preview.json
+
+# Mapear colunas interativamente e salvar um novo profile
+poetry run python -m script_calendar cronogramas/cronograma.pdf \
   --interactive-map \
   --save-profile configs/profiles/novo_profile.json
 
-# Enviar com confirmação
-poetry run python -m script_calendar cronograma.pdf \
-  --credentials ~/.secrets/google_creds.json \
-  --calendar-id "seu_calendar_id@group.calendar.google.com" \
-  --confirm
-
-# Testar conexão com Google Calendar
-poetry run python -m script_calendar cronograma.pdf \
-  --credentials ~/.secrets/google_creds.json \
+# Testar credenciais e acesso ao calendário (nenhum evento é enviado)
+poetry run python -m script_calendar cronogramas/cronograma.pdf \
+  --credentials secrets/credencial.json \
   --calendar-id "primary" \
   --test-connection
+
+# Enviar de fato (insere ou atualiza)
+poetry run python -m script_calendar cronogramas/cronograma.pdf \
+  --credentials secrets/credencial.json \
+  --calendar-id "primary" \
+  --timezone America/Belem \
+  --confirm
 ```
 
-### Exemplos de Saída
+| Argumento | Descrição |
+|---|---|
+| `pdf` | Arquivo PDF ou CSV de entrada |
+| `--dry-run` | Só mostra os eventos extraídos |
+| `--profile` | Profile JSON com o formato da tabela |
+| `--interactive-map` / `--save-profile` | Escolhe as colunas manualmente e salva o profile |
+| `--output` | Grava a pré-visualização em JSON |
+| `--credentials` / `--calendar-id` | Chave do service account e calendário de destino |
+| `--timezone` | Fuso IANA para eventos com horário (padrão `UTC`) |
+| `--test-connection` | Só valida o acesso ao calendário |
+| `--confirm` | Necessário para enviar os eventos |
+
+Sem `--confirm`, mesmo com credenciais, nada é enviado.
+
+### Script `run_app.py`
+
+Atalho com valores padrão para o fluxo recorrente do autor (o mesmo do notebook original): sempre envia ao Google Calendar e não tem modo dry-run. Padrões: entrada `cronogramas/cronograma_ufopa.csv`, credenciais `secrets/credencial.json`, fuso `America/Belem`.
+
+```bash
+poetry run python run_app.py --pdf cronogramas/cronograma.pdf --calendar-id "primary"
+```
+
+<!-- VALIDAR: DEFAULT_CAL_ID em run_app.py é o ID de um calendário pessoal; confirmar se deve ficar no repositório -->
+
+### Entrada em CSV
+
+Um CSV com as colunas `title`, `start` e `end` dispensa o parsing de PDF. Datas em ISO: `YYYY-MM-DD` (dia inteiro) ou `YYYY-MM-DDTHH:MM` (com horário). `end` é opcional.
+
+```csv
+title,start,end
+Publicação do Edital,2025-11-10,
+Prova objetiva,2025-12-07T08:00,2025-12-07T12:00
+```
+
+### Profiles
+
+Profiles ficam em `configs/profiles/` (`ufopa.json`, `docas.json`). Chaves aceitas:
+
+| Chave | Descrição |
+|---|---|
+| `mappings.title`, `mappings.date` | Índice das colunas de título e data |
+| `mappings.date_end` | Índice de uma coluna separada de data final |
+| `date_parsing.interval_patterns` | Regex com grupos `start` e `end` para intervalos |
+| `date_parsing.single_date_pattern` | Regex de data única (padrão `\d{1,2}/\d{1,2}/\d{4}`) |
+| `options.skip_rows_keywords` | Ignora linhas cuja primeira célula contém essas palavras |
+| `options.fallback_month_from_end` | Completa `10 a 12/11/2025` com mês/ano da data final |
+| `options.pdf_text_x_tolerance` | Tolerância do pdfplumber entre palavras (use `1` se as palavras saírem grudadas) |
+
+### Exemplo de saída (`run_app.py`)
 
 ```
 📖 Extraindo eventos do PDF...
@@ -166,36 +194,22 @@ poetry run python -m script_calendar cronograma.pdf \
 ✅ Concluído!
    23 eventos inseridos
    22 eventos atualizados
-   0 eventos falharam
 ============================================================
 ```
 
 ## 🧪 Executando os Testes
 
 ```bash
-# Com Poetry
+# Runner simples, sem dependências extras
 poetry run python tools/run_tests_simple.py
 
-# OU com pytest
+# Com pytest (não está nas dependências do projeto; instale antes)
+poetry run pip install pytest pytest-cov
 poetry run pytest -v
-
-# Com cobertura
 poetry run pytest --cov=src/script_calendar --cov-report=html
 ```
 
-## 📚 Documentação Adicional
-
-- [COMO_EXECUTAR.md](COMO_EXECUTAR.md) - Guia completo de execução
-- [RELATORIO_REFATORACAO.md](RELATORIO_REFATORACAO.md) - Análise técnica e melhorias aplicadas
-
-## 🛠️ Tecnologias Utilizadas
-
-- **Python 3.9+** - Linguagem principal
-- **Poetry** - Gerenciamento de dependências
-- **pdfplumber** - Extração de tabelas de PDF
-- **google-api-python-client** - Integração com Google Calendar
-- **google-auth** - Autenticação Google
-- **difflib** - Fuzzy matching para detecção de colunas
+Mais detalhes em [CONTRIBUTING.md](CONTRIBUTING.md#testes).
 
 ## 📁 Estrutura do Projeto
 
@@ -203,41 +217,46 @@ poetry run pytest --cov=src/script_calendar --cov-report=html
 script_calendar/
 ├── src/script_calendar/
 │   ├── core/
-│   │   ├── entities/      # Domain entities (Event)
-│   │   └── usecases/      # Business logic (EventService)
-│   ├── ports/             # Interfaces/Protocols
-│   ├── adapters/          # Infrastructure (Google Calendar, In-Memory)
-│   ├── services/          # Application services (PDF Parser)
-│   └── cli/               # CLI interface
-├── tests/                 # Unit tests
-├── configs/               # Configuration profiles
+│   │   ├── entities/      # Event (entidade de domínio)
+│   │   └── usecases/      # EventService
+│   ├── ports/             # EventRepository (Protocol)
+│   ├── adapters/          # Google Calendar e repositório em memória
+│   ├── services/          # Parser de PDF e leitor de CSV
+│   └── cli/               # CLI (python -m script_calendar)
+├── tests/                 # Testes unitários
+├── configs/profiles/      # Profiles JSON por formato de PDF
 ├── cronogramas/           # PDFs/CSVs de entrada (ignorado pelo git)
 ├── secrets/               # credencial.json da service account (ignorado pelo git)
 ├── notebooks/             # Notebook original (script_calender.ipynb)
-├── tools/                 # Scripts auxiliares (preview, debug, exemplos)
-├── run_app.py            # Main application script
-├── pyproject.toml        # Dependencies and metadata
-└── README.md             # This file
+├── tools/                 # Scripts auxiliares (preview, debug, exemplos, runner de testes)
+├── run_app.py             # Script com padrões fixos do fluxo do autor
+└── pyproject.toml         # Dependências e metadados
 ```
+
+Ferramentas em `tools/`:
+
+- `preview_dataframe.py` — mostra os eventos extraídos como DataFrame (`--profile`, `--csv` para exportar)
+- `debug_pdf.py` — diagnóstico passo a passo do parsing de um PDF
+- `example_update_event.py` — exemplo de atualização de evento pelo ID do Google
+- `run_tests_simple.py` — executa os testes sem pytest
+
+## 📚 Documentação Adicional
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — módulos, fluxo de dados e decisões técnicas
+- [CONTRIBUTING.md](CONTRIBUTING.md) — ambiente, commits, PRs e testes
+
+## 🛠️ Tecnologias Utilizadas
+
+- **Python 3.12+**
+- **Poetry** — gerenciamento de dependências
+- **pdfplumber** — extração de tabelas de PDF
+- **google-api-python-client** / **google-auth** — integração com o Google Calendar
+- **pandas** — pré-visualização em `tools/preview_dataframe.py`
+- **difflib** — fuzzy matching na detecção de colunas
 
 ## 📫 Contribuindo para Script Calendar
 
-Para contribuir com Script Calendar, siga estas etapas:
-
-1. Faça um fork deste repositório
-2. Crie um branch: `git checkout -b feature/nova-funcionalidade`
-3. Faça suas alterações e adicione testes
-4. Confirme suas alterações: `git commit -m 'feat: adiciona nova funcionalidade'`
-5. Envie para o branch original: `git push origin feature/nova-funcionalidade`
-6. Crie um Pull Request
-
-**Convenções de Commit:**
-- `feat:` - Nova funcionalidade
-- `fix:` - Correção de bug
-- `docs:` - Documentação
-- `test:` - Testes
-- `refactor:` - Refatoração
-- `chore:` - Tarefas gerais
+Veja [CONTRIBUTING.md](CONTRIBUTING.md). Bugs e sugestões via [Issues](https://github.com/jeancarloscc/script_calendar/issues).
 
 ## 🙏 Agradecimentos
 
@@ -280,4 +299,3 @@ Esse projeto está sob licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais
 <div align="center">
   <p>Desenvolvido com ❤️ por <a href="https://github.com/jeancarloscc">Jean Carlos</a></p>
 </div>
-
