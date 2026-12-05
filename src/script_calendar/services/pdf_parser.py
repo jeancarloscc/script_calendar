@@ -117,14 +117,6 @@ def _extract_time_range(raw: str) -> (Optional[str], Optional[str]):
     return None, None
 
 
-def extract_events_from_table_rows(rows: Iterable[List[Optional[str]]]) -> List[Event]:
-    """Backward-compatible wrapper: extract events without a profile.
-
-    Keeps previous behavior when no profile is used.
-    """
-    return extract_events(rows, profile=None)
-
-
 def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[str, Any]] = None) -> List[Event]:
     """Extract Event objects from table rows using an optional profile.
 
@@ -155,9 +147,6 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
         skip_keywords = set(opts.get("skip_rows_keywords", []))
         fallback_month_from_end = bool(
             opts.get("fallback_month_from_end", True))
-
-    import re
-    from typing import Any as _Any
 
     interval_regexes = [re.compile(p) for p in interval_patterns]
     single_regex = re.compile(single_date_pattern)
@@ -232,9 +221,8 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
                 left, right = raw_date.split(delimiter, 1)
                 parts = right.strip().split("/")
                 fallback = None
-                if len(parts) >= 2 and fallback_month_from_end:
-                    if len(parts) == 3:
-                        fallback = f"{parts[1]}/{parts[2]}"
+                if fallback_month_from_end and len(parts) == 3:
+                    fallback = f"{parts[1]}/{parts[2]}"
                 start_s = _normalize_date(left.strip(), fallback)
                 end_s = right.strip()
             else:
@@ -276,11 +264,7 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
                 # no end time provided; if the parsed end date is the same day as
                 # the start date, default to a 1-hour duration. Otherwise leave
                 # the end date as-is (multi-day interval).
-                try:
-                    if end_dt.date() == start_dt.date():
-                        end_dt = start_dt + timedelta(hours=1)
-                except Exception:
-                    # fallback conservative behavior
+                if end_dt.date() == start_dt.date():
                     end_dt = start_dt + timedelta(hours=1)
 
         evt = Event(id=str(uuid.uuid4()), title=title,
@@ -288,29 +272,6 @@ def extract_events(rows: Iterable[List[Optional[str]]], profile: Optional[Dict[s
         events.append(evt)
 
     return events
-
-
-def extract_events_from_pdf(path: str) -> List[Event]:
-    """Open a PDF file with pdfplumber and extract events using table parsing.
-
-    Requires pdfplumber to be installed. This function simply delegates to
-    `extract_events_from_table_rows` after extracting the table rows.
-    """
-    try:
-        import pdfplumber
-    except Exception as exc:  # pragma: no cover - runtime dependency
-        raise RuntimeError(
-            "pdfplumber is required to parse PDF files") from exc
-
-    rows = []
-    with pdfplumber.open(path) as pdf:
-        for page in pdf.pages:
-            table = page.extract_table()
-            if table:
-                rows.extend(table)
-
-    # Use profile-aware extraction if caller wants it via extract_events(rows, profile)
-    return extract_events_from_table_rows(rows)
 
 
 def extract_table_rows_from_pdf(path: str, text_x_tolerance: Optional[float] = None) -> List[List[Optional[str]]]:
@@ -337,8 +298,7 @@ def extract_table_rows_from_pdf(path: str, text_x_tolerance: Optional[float] = N
     rows: List[List[Optional[str]]] = []
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
-            table = page.extract_table(
-                table_settings) if table_settings else page.extract_table()
+            table = page.extract_table(table_settings)
             if table:
                 rows.extend(table)
     return rows
@@ -361,7 +321,6 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
         date_keywords = ["PERÍODO", "PERIODO", "DATA", "DATAS"]
 
     import difflib
-    import re
 
     # collect sample rows as strings per column
     cols_text: Dict[int, str] = {}
@@ -433,9 +392,6 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
     # pick best title and best date column by score
     scores_sorted_title = sorted(scores, key=lambda x: x[1], reverse=True)
     scores_sorted_date = sorted(scores, key=lambda x: x[2], reverse=True)
-
-    if not scores_sorted_title or not scores_sorted_date:
-        return None
 
     title_idx, title_score, _ = scores_sorted_title[0]
     date_idx, _, date_score = scores_sorted_date[0]

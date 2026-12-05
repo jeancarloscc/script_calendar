@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 # Configurações padrão do notebook
-DEFAULT_CAL_ID = "9bf4e3a774772f3424f20ead9158b325e38a224c3bf17a34f1ba632b8050d1e4@group.calendar.google.com"
-DEFAULT_PDF_FILE = "cronogramas/cronograma_maranhao.csv"
+DEFAULT_CAL_ID = "efee88ceb2a54a3f701c6ff061fea91c281f5c2ca8dbfd0d2fab7e068c0894fa@group.calendar.google.com"
+DEFAULT_PDF_FILE = "cronogramas/cronograma_ufopa.csv"
 DEFAULT_CREDENTIALS_FILE = "secrets/credencial.json"
 DEFAULT_TIMEZONE = "America/Belem"
 
@@ -55,28 +55,23 @@ def main():
     )
     args = parser.parse_args()
 
-    PDF_FILE = args.pdf
-    CREDENTIALS_FILE = args.credentials
-    CAL_ID = args.calendar_id
-    TIMEZONE = args.timezone
-
     # Verificar se os arquivos existem
-    if not Path(PDF_FILE).exists():
-        print(f"❌ Erro: arquivo PDF '{PDF_FILE}' não encontrado")
+    if not Path(args.pdf).exists():
+        print(f"❌ Erro: arquivo PDF '{args.pdf}' não encontrado")
         print(f"   Coloque o arquivo PDF no diretório: {Path.cwd()}")
         return 1
 
-    if not Path(CREDENTIALS_FILE).exists():
+    if not Path(args.credentials).exists():
         print(
-            f"❌ Erro: arquivo de credenciais '{CREDENTIALS_FILE}' não encontrado")
+            f"❌ Erro: arquivo de credenciais '{args.credentials}' não encontrado")
         print(
             f"   Coloque o arquivo JSON de credenciais no diretório: {Path.cwd()}")
         return 1
 
-    print(f"📄 PDF: {PDF_FILE}")
-    print(f"🔑 Credenciais: {CREDENTIALS_FILE}")
-    print(f"📅 Calendar ID: {CAL_ID}")
-    print(f"🌍 Timezone: {TIMEZONE}")
+    print(f"📄 PDF: {args.pdf}")
+    print(f"🔑 Credenciais: {args.credentials}")
+    print(f"📅 Calendar ID: {args.calendar_id}")
+    print(f"🌍 Timezone: {args.timezone}")
     print()
 
     # Importar os módulos necessários
@@ -95,10 +90,10 @@ def main():
     # 1. Extrair eventos do PDF
     print("📖 Extraindo eventos do PDF...")
     try:
-        if PDF_FILE.lower().endswith(".csv"):
-            events = extract_events_from_csv(PDF_FILE)
+        if args.pdf.lower().endswith(".csv"):
+            events = extract_events_from_csv(args.pdf)
         else:
-            rows = extract_table_rows_from_pdf(PDF_FILE)
+            rows = extract_table_rows_from_pdf(args.pdf)
             print(f"   Encontradas {len(rows)} linhas na tabela")
 
             # Auto-detectar colunas
@@ -132,9 +127,9 @@ def main():
     print(f"\n🔗 Conectando ao Google Calendar...")
     try:
         adapter = GoogleCalendarAdapter(
-            calendar_id=CAL_ID,
-            credentials_file=CREDENTIALS_FILE,
-            timezone=TIMEZONE,
+            calendar_id=args.calendar_id,
+            credentials_file=args.credentials,
+            timezone=args.timezone,
         )
 
         # Testar conexão

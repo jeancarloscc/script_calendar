@@ -7,13 +7,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import uuid
-from datetime import datetime
 
-from script_calendar.adapters.inmemory_repository import InMemoryEventRepository
-from script_calendar.core.entities.event import Event
-from script_calendar.core.usecases.event_service import EventService
-from script_calendar.services.pdf_parser import extract_events_from_pdf, extract_events_from_table_rows
 from script_calendar.services.pdf_parser import extract_table_rows_from_pdf, extract_events, auto_map_from_rows
 from script_calendar.services.csv_reader import extract_events_from_csv
 import json
@@ -120,39 +114,29 @@ def main(argv: list[str] | None = None) -> int:
                 profile = {"mappings": auto, "date_parsing": {}, "options": {}}
                 print(f"Auto-detected columns: {profile['mappings']}")
 
-        # now extract events using the profile if available
-        if profile:
-            events = extract_events(rows, profile=profile)
-        else:
-            # fallback -- use the previous logic which assumes standard columns
-            events = extract_events_from_pdf(args.pdf)
+        # without a profile, extract_events assumes title in col 0 and date in col 1
+        events = extract_events(rows, profile=profile)
 
     # preview / output
     print(
         f"Parsed {len(events)} events from {args.pdf} (dry-run={args.dry_run})")
 
+    def _iso(dt):
+        if dt is None:
+            return None
+        if not (dt.hour == 0 and dt.minute == 0 and dt.second == 0):
+            return dt.isoformat()
+        return dt.date().isoformat()
+
     def _format_dt(ev_dt):
-        if ev_dt is None:
-            return 'n/a'
-        if not (ev_dt.hour == 0 and ev_dt.minute == 0 and ev_dt.second == 0):
-            return ev_dt.isoformat()
-        return ev_dt.date().isoformat()
+        return _iso(ev_dt) or 'n/a'
 
     for e in events:
         print(f"- {e.title}: {_format_dt(e.start)} -> {_format_dt(e.end)}")
     if args.output:
         try:
-            def _serialize(ev):
-                def fmt(dt):
-                    if dt is None:
-                        return None
-                    if not (dt.hour == 0 and dt.minute == 0 and dt.second == 0):
-                        return dt.isoformat()
-                    return dt.strftime("%Y-%m-%d")
-
-                return {"id": ev.id, "title": ev.title, "start": fmt(ev.start), "end": fmt(ev.end)}
-
-            out = [_serialize(ev) for ev in events]
+            out = [{"id": ev.id, "title": ev.title, "start": _iso(ev.start), "end": _iso(ev.end)}
+                   for ev in events]
             with open(args.output, "w", encoding="utf8") as f:
                 json.dump(out, f, indent=2, ensure_ascii=False)
             print(f"Wrote preview to {args.output}")
