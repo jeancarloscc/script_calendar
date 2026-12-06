@@ -12,6 +12,9 @@ from script_calendar.services.pdf_parser import extract_table_rows_from_pdf, ext
 from script_calendar.services.csv_reader import extract_events_from_csv
 import json
 
+from script_calendar.cli.__main__ import main
+from script_calendar.services import ai_extractor
+
 
 def _print_table_sample(rows, limit=8):
     print("Sample rows (first columns shown):")
@@ -26,6 +29,42 @@ def _guess_pdf_path() -> str:
         if os.path.exists(candidate):
             return candidate
     return "cronograma-FSCMPA.pdf"
+
+
+
+
+def load_env_file(path: str = ".env") -> None:
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key=key.strip(), value=value.strip().strip("\"'"))
+
+def _run_ai(pdf_path: str) -> int:
+    load_env_file()
+    csv_path = Path(pdf_path).with_suffix(".csv")
+    if csv_path.exists():
+        print(f"{csv_path} já existe e pode conter sua avaliação. Renomeie-o ou exclua-o e, em seguida, execute novamente. ")
+        return 8
+
+    try:
+        rows = ai_extractor.extract_rows_with_ai(pdf_path, ai_extractor.load_llm_config())
+    except ai_extractor.AiExtractionError as exc:
+        print(exc)
+        return 9
+
+    valid, skipped = ai_extractor.split_valid_rows(rows=rows)
+    ai_extractor.write_event_csv(valid, str(csv_path))
+    for row in skipped:
+        print(f"Ignorado (título ou data inválidos): {row['title']!r} {row['start']} -> {row['end'] or 'n/a'}")
+    print(f"Gerado {csv_path} com {len(valid)} eventos. Revise-o e depois envie com:")
+    print(f'  script-calendar "{csv_path}" --credentials <credentials.json> --calendar-id <calendar-id> --confirm')
+    return 0
+
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -52,7 +91,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="Actually send parsed events to Google Calendar (requires credentials and calendar-id)")
     parser.add_argument("--test-connection", action="store_true",
                         help="Test Google Calendar credentials and calendar-id only (no events sent)")
+    parser.add_argument("--ai", action="store_true",
+                        help="Use AI to extract events from PDF (requires GEMINI_API_KEY in environment or .env file)")
     args = parser.parse_args(argv)
+
+    if args.ai:
+        return _run_ai(args.pdf)
+
 
     if args.pdf.lower().endswith(".csv"):
         events = extract_events_from_csv(args.pdf)
