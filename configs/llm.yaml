@@ -1,0 +1,11 @@
+# Configuração da LLM usada por `script-calendar <arquivo.pdf> --ai`.
+# A chave da API NÃO fica aqui: ela vem de GEMINI_API_KEY (ambiente ou .env).
+
+# Nome do modelo Flash gratuito, conforme aparece no Google AI Studio.
+model: PREENCHER-com-o-modelo-do-AI-Studio
+
+# Valor baixo deixa a extração mais previsível.
+temperature: 0.1
+
+# Instruções enviadas junto com o PDF (relativo à raiz do repositório).
+prompt_file: prompt/cronograma.md
