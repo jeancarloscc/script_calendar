@@ -9,12 +9,12 @@ labels: bug
 <!-- O que aconteceu. -->
 
 ## Como reproduzir
-<!-- Comando usado (ex.: python -m script_calendar arquivo.pdf --profile ... --dry-run) e trecho da tabela, sem dados pessoais. -->
+<!-- Comando usado (ex.: agenda arquivo.pdf --ai ou agenda arquivo.csv --dry-run) e trecho do PDF ou do CSV, sem dados pessoais. -->
 
 ## Esperado × obtido
-<!-- Eventos/datas esperados e a saída real do --dry-run. -->
+<!-- Eventos/datas esperados e as linhas reais do CSV ou a saída do --dry-run. -->
 
 ## Ambiente
 - Versão do Python:
 - Sistema operacional:
-- Profile usado (se houver):
+- Modelo em configs/llm.yaml:

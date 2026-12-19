@@ -12,4 +12,4 @@ labels: enhancement
 <!-- O que você gostaria que o projeto fizesse. -->
 
 ## Alternativas
-<!-- Outras soluções consideradas (ex.: um profile novo resolveria?). -->
+<!-- Outras soluções consideradas (ex.: um ajuste no prompt resolveria?). -->

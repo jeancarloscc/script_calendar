@@ -35,7 +35,7 @@ tipo(escopo): descrição
 
 - **Idioma**: português, descrição curta sem ponto final.
 - **Tipos**: `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `chore`.
-- **Escopos** sugeridos (módulos reais): `parser`, `csv`, `cli`, `google`, `profiles`, `run_app`.
+- **Escopos** sugeridos (módulos reais): `ai`, `csv`, `cli`, `google`, `event`, `run_app`.
 - Mudança incompatível: `!` depois do tipo e rodapé `BREAKING CHANGE: ...`.
 - Issues: `Closes #n` no rodapé.
 
@@ -43,16 +43,16 @@ Exemplos:
 
 ```text
 build: atualização da versão para 0.2.0
-feat(profiles): suporte a coluna de data final separada
-fix(parser): evento sem hora de fim passa a durar 1 hora
+feat(ai): adiciona thinking_level e define modelo gemini-3.8-flash
+fix(csv): evento sem hora de fim passa a durar 1 hora
 ```
 
 ## Pull Requests
 
 - Um PR por assunto; prefira PRs pequenos.
 - Preencha o [template de PR](.github/PULL_REQUEST_TEMPLATE.md).
-- Antes de abrir: testes passando e documentação atualizada (README/ARCHITECTURE) quando mudar comportamento, argumentos da CLI ou chaves de profile.
-- Novo formato de PDF: prefira um profile JSON (`--profile`) a mudar o parser.
+- Antes de abrir: testes passando e documentação atualizada (README/ARCHITECTURE) quando mudar comportamento, argumentos da CLI ou o formato do CSV.
+- PDF que a IA lê errado: prefira ajustar `prompt/cronograma.md` a mudar o código.
 
 ## Padrões de código
 
@@ -66,17 +66,17 @@ Não há linter nem formatador configurado no projeto.
 
 ## Testes
 
-Ficam em `tests/` (`test_pdf_parser.py`, `test_event_service.py`).
+Ficam em `tests/` (`test_ai_extractor.py`, `test_cli_ai.py`, `test_run_app.py`, `test_event_service.py`).
 
 ```bash
 poetry run pytest -v                                                  # tudo
-poetry run pytest tests/test_pdf_parser.py::test_extract_events_with_time_range -v   # um teste
+poetry run pytest tests/test_cli_ai.py::test_pdf_without_ai_is_refused_and_never_sends -v   # um teste
 poetry run pytest --cov=src/script_calendar --cov-report=html         # cobertura em htmlcov/
 poetry run python tools/run_tests_simple.py                           # sem pytest
 ```
 
-Mudanças no parser devem vir com um teste que monte as linhas da tabela à mão (veja os exemplos em `tests/test_pdf_parser.py`), sem depender de PDFs reais.
+Os testes não chamam o Gemini nem o Google: substituem os dois por objetos falsos (veja `tests/test_ai_extractor.py` e `tests/test_cli_ai.py`).
 
 ## Reportando problemas
 
-Use os templates de [bug](.github/ISSUE_TEMPLATE/bug_report.md) ou de [funcionalidade](.github/ISSUE_TEMPLATE/feature_request.md). Em bugs de parsing, inclua a saída de `--dry-run` e, se possível, um trecho da tabela (sem dados pessoais).
+Use os templates de [bug](.github/ISSUE_TEMPLATE/bug_report.md) ou de [funcionalidade](.github/ISSUE_TEMPLATE/feature_request.md). Em bugs de extração, inclua as linhas erradas do CSV gerado pelo `--ai` e, se possível, o trecho correspondente do PDF (sem dados pessoais).
