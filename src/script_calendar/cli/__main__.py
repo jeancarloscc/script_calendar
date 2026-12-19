@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import argparse
 import os
+from pathlib import Path
 
 from script_calendar.services.pdf_parser import extract_table_rows_from_pdf, extract_events, auto_map_from_rows
 from script_calendar.services.csv_reader import extract_events_from_csv
 import json
 
-from script_calendar.cli.__main__ import main
 from script_calendar.services import ai_extractor
 
 
@@ -31,8 +31,6 @@ def _guess_pdf_path() -> str:
     return "cronograma-FSCMPA.pdf"
 
 
-
-
 def load_env_file(path: str = ".env") -> None:
     if not os.path.exists(path):
         return
@@ -45,7 +43,6 @@ def load_env_file(path: str = ".env") -> None:
             os.environ.setdefault(key=key.strip(), value=value.strip().strip("\"'"))
 
 def _run_ai(pdf_path: str) -> int:
-    load_env_file()
     csv_path = Path(pdf_path).with_suffix(".csv")
     if csv_path.exists():
         print(f"{csv_path} já existe e pode conter sua avaliação. Renomeie-o ou exclua-o e, em seguida, execute novamente. ")
@@ -62,12 +59,13 @@ def _run_ai(pdf_path: str) -> int:
     for row in skipped:
         print(f"Ignorado (título ou data inválidos): {row['title']!r} {row['start']} -> {row['end'] or 'n/a'}")
     print(f"Gerado {csv_path} com {len(valid)} eventos. Revise-o e depois envie com:")
-    print(f'  script-calendar "{csv_path}" --credentials <credentials.json> --calendar-id <calendar-id> --confirm')
+    print(f'  agenda "{csv_path}" --confirm')
     return 0
 
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_env_file()  # .env values become the defaults below; flags still win
     parser = argparse.ArgumentParser(
         description="Import events from a PDF to a repository")
     parser.add_argument(
@@ -75,13 +73,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true",
                         help="Don't send to external services; just print parsed events")
     parser.add_argument(
-        "--credentials", help="Path to Google service account credentials JSON (optional)")
+        "--credentials", default=os.environ.get("GOOGLE_CREDENTIALS"),
+        help="Path to Google service account credentials JSON (default: GOOGLE_CREDENTIALS)")
     parser.add_argument(
-        "--calendar-id", help="Google Calendar ID to use when sending events")
+        "--calendar-id", default=os.environ.get("GOOGLE_CALENDAR_ID"),
+        help="Google Calendar ID to use when sending events (default: GOOGLE_CALENDAR_ID)")
     parser.add_argument(
         "--profile", help="Path to JSON profile describing columns/format")
     parser.add_argument(
-        "--timezone", help="Timezone (IANA) used for timed events, e.g. America/Belem", default="UTC")
+        "--timezone", default=os.environ.get("TIMEZONE", "UTC"),
+        help="Timezone (IANA) used for timed events, e.g. America/Belem (default: TIMEZONE or UTC)")
     parser.add_argument("--interactive-map", action="store_true",
                         help="Interactively map columns from the PDF and optionally save a profile")
     parser.add_argument(
@@ -176,8 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     def _format_dt(ev_dt):
         return _iso(ev_dt) or 'n/a'
 
-    for e in events:
-        print(f"- {e.title}: {_format_dt(e.start)} -> {_format_dt(e.end)}")
+    if not args.confirm:  # when sending, the send loop already reports each event
+        for e in events:
+            print(f"- {e.title}: {_format_dt(e.start)} -> {_format_dt(e.end)}")
     if args.output:
         try:
             out = [{"id": ev.id, "title": ev.title, "start": _iso(ev.start), "end": _iso(ev.end)}
