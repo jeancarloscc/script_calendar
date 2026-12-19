@@ -21,7 +21,7 @@ from pathlib import Path
 
 # Configurações padrão do notebook
 DEFAULT_CAL_ID = "efee88ceb2a54a3f701c6ff061fea91c281f5c2ca8dbfd0d2fab7e068c0894fa@group.calendar.google.com"
-DEFAULT_PDF_FILE = "cronogramas/cronograma_ufopa.csv"
+DEFAULT_PDF_FILE = "cronogramas/concurso_ufopa.csv"
 DEFAULT_CREDENTIALS_FILE = "secrets/credencial.json"
 DEFAULT_TIMEZONE = "America/Belem"
 
