@@ -17,6 +17,7 @@ class Event:
     title: str
     start: datetime
     end: Optional[datetime] = None
+    description: str = ""
 
     def duration_minutes(self) -> Optional[int]:
         if self.end is None:

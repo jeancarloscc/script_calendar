@@ -55,6 +55,7 @@ class GoogleCalendarAdapter:
             end = event.end or event.start + timedelta(hours=1)
             return {
                 "summary": event.title,
+                "description": event.description,
                 "start": {"dateTime": event.start.replace(microsecond=0).isoformat(), "timeZone": self.timezone},
                 "end": {"dateTime": end.replace(microsecond=0).isoformat(), "timeZone": self.timezone},
             }
@@ -63,6 +64,7 @@ class GoogleCalendarAdapter:
         end = event.end or event.start
         return {
             "summary": event.title,
+            "description": event.description,
             "start": {"date": event.start.strftime("%Y-%m-%d")},
             "end": {"date": (end + timedelta(days=1)).strftime("%Y-%m-%d")},
         }
