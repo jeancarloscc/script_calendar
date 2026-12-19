@@ -52,7 +52,7 @@ fix(parser): evento sem hora de fim passa a durar 1 hora
 - Um PR por assunto; prefira PRs pequenos.
 - Preencha o [template de PR](.github/PULL_REQUEST_TEMPLATE.md).
 - Antes de abrir: testes passando e documentação atualizada (README/ARCHITECTURE) quando mudar comportamento, argumentos da CLI ou chaves de profile.
-- Novo formato de PDF: prefira um profile em `configs/profiles/` a mudar o parser.
+- Novo formato de PDF: prefira um profile JSON (`--profile`) a mudar o parser.
 
 ## Padrões de código
 

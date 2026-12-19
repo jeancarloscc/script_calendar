@@ -55,7 +55,7 @@ flowchart LR
 - **Dia inteiro × com horário.** Se `start` tem hora diferente de meia-noite, o adapter envia `dateTime` + `timeZone`; senão envia `date`, com a data final somada de um dia (a API do Google trata o fim de eventos de dia inteiro como exclusivo).
 - **Imports tardios de `pdfplumber` e das bibliotecas do Google.** Ficam dentro das funções para que parsing e testes rodem sem essas dependências; a falta delas vira `RuntimeError` com mensagem clara.
 - **Adapter do Google fora da porta.** `GoogleCalendarAdapter` não implementa `EventRepository` (`update` recebe o `event_id` do Google, e a busca é `find_by_summary`). A CLI e o `run_app.py` chamam o adapter diretamente, sem `EventService`.
-- **Profiles em JSON.** Cada instituição publica cronogramas com layouts diferentes; em vez de codificar cada formato, um profile em `configs/profiles/` descreve colunas, regex e opções.
+- **Profiles em JSON.** Cada instituição publica cronogramas com layouts diferentes; em vez de codificar cada formato, um profile JSON passado com `--profile` descreve colunas, regex e opções.
 - **Envio exige `--confirm`.** Na CLI, mesmo com credenciais, nada é enviado sem a flag; `--test-connection` valida o acesso sem enviar.
 
 ## Dependências externas
