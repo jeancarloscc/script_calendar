@@ -1,6 +1,6 @@
 [project]
 name = "script-calendar"
-version = "0.2.1"
+version = "0.3.0"
 description = ""
 authors = [
     {name = "Jean Carlos",email = "jeancc.costa@gmail.com"}
@@ -26,4 +26,9 @@ build-backend = "poetry.core.masonry.api"
 testpaths = ["tests"]
 
 [project.scripts]
-script-calendar = "script_calendar.cli.__main__:main"
+agenda = "script_calendar.cli.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)"
+]
