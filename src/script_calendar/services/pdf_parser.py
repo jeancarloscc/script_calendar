@@ -359,11 +359,6 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
     if not cols_text:
         return None
 
-    def has_date_pattern(text: str) -> bool:
-        """Check if text contains date patterns like DD/MM/YYYY."""
-        date_pattern = r'\d{1,2}/\d{1,2}/\d{4}'
-        return bool(re.search(date_pattern, text))
-
     def best_score(text: str, keywords: List[str]) -> float:
         txt = text.upper()
         best = 0.0
@@ -378,34 +373,28 @@ def auto_map_from_rows(rows: Iterable[List[Optional[str]]], *,
                 best = s
         return best
 
-    scores = []
-    for idx, text in cols_text.items():
-        tscore = best_score(text, title_keywords)
-        dscore = best_score(text, date_keywords)
-        
-        # Boost date score significantly if column contains actual date patterns
-        if has_date_pattern(text):
-            dscore = max(dscore, 0.95)  # Very high confidence for actual date data
-        
-        scores.append((idx, tscore, dscore))
+    # Real dates beat keywords: titles such as "Período de inscrição" contain the date keyword "PERÍODO"
+    date_counts = {idx: len(re.findall(r'\d{1,2}/\d{1,2}/\d{4}', text)) for idx, text in cols_text.items()}
+    date_cols = sorted((idx for idx, n in date_counts.items() if n), key=lambda idx: -date_counts[idx])
+    if date_cols:
+        date_idx, date_score = date_cols[0], 1.0
+    else:
+        date_idx = max(cols_text, key=lambda idx: best_score(cols_text[idx], date_keywords))
+        date_score = best_score(cols_text[date_idx], date_keywords)
 
-    # pick best title and best date column by score
-    scores_sorted_title = sorted(scores, key=lambda x: x[1], reverse=True)
-    scores_sorted_date = sorted(scores, key=lambda x: x[2], reverse=True)
+    mapping = {"date": int(date_idx)}
+    if date_idx + 1 in date_cols:  # start/end side by side, e.g. INÍCIO | TÉRMINO
+        mapping["date_end"] = int(date_idx + 1)
 
-    title_idx, title_score, _ = scores_sorted_title[0]
-    date_idx, _, date_score = scores_sorted_date[0]
+    candidates = [idx for idx in cols_text if idx not in mapping.values()]
+    if not candidates:
+        return None
+    # A header keyword wins; otherwise titles are the column with the most text
+    title_idx = max(candidates, key=lambda idx: (best_score(cols_text[idx], title_keywords) == 1.0,
+                                                 len(cols_text[idx])))
+    title_score = best_score(cols_text[title_idx], title_keywords)
 
-    # ensure they are not the same column and have reasonable confidence
-    if title_idx == date_idx:
-        # if second-best for date exists, pick it
-        if len(scores_sorted_date) > 1:
-            date_idx, _, date_score = scores_sorted_date[1]
-        else:
-            return None
-
-    # threshold heuristics
     if title_score < 0.4 and date_score < 0.4:
         return None
 
-    return {"title": int(title_idx), "date": int(date_idx)}
+    return {"title": int(title_idx), **mapping}

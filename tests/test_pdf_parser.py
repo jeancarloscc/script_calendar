@@ -47,6 +47,27 @@ def test_auto_map_from_rows():
     assert mapping["date"] == 1
 
 
+def test_auto_map_prefers_real_dates_over_keywords_in_titles():
+    # UFRA layout: titles contain "Período" and start/end are side by side
+    rows = [
+        ["ANEXO I – CRONOGRAMA PREVISTO", None, None],
+        ["ETAPA", "INÍCIO", "TÉRMINO"],
+        ["Publicação do Edital (DOU)", "19/11/2026", None],
+        ["Período de impugnação de itens do Edital", "19/11/2026", "20/11/2026"],
+        ["Período de Inscrição", "09/12/2026", "23/12/2026"],
+    ]
+    from script_calendar.services.pdf_parser import auto_map_from_rows
+
+    mapping = auto_map_from_rows(rows)
+    assert mapping == {"title": 0, "date": 1, "date_end": 2}
+    events = extract_events(rows, profile={"mappings": mapping, "date_parsing": {}, "options": {}})
+    assert [(e.title, e.start.date().isoformat(), e.end.date().isoformat()) for e in events] == [
+        ("Publicação do Edital (DOU)", "2026-11-19", "2026-11-19"),
+        ("Período de impugnação de itens do Edital", "2026-11-19", "2026-11-20"),
+        ("Período de Inscrição", "2026-12-09", "2026-12-23"),
+    ]
+
+
 def test_extract_events_with_time_single():
     rows = [make_row("Reunião", "01/03/2025 08:30")]
     profile = {"mappings": {"title": 0, "date": 1},
