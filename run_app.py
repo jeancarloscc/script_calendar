@@ -16,18 +16,17 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
-# Configurações padrão do notebook
-DEFAULT_CAL_ID = "efee88ceb2a54a3f701c6ff061fea91c281f5c2ca8dbfd0d2fab7e068c0894fa@group.calendar.google.com"
+from script_calendar.cli.__main__ import load_env_file
+
 DEFAULT_PDF_FILE = "cronogramas/concurso_ufopa.csv"
-DEFAULT_CREDENTIALS_FILE = "secrets/credencial.json"
-DEFAULT_TIMEZONE = "America/Belem"
 
 
 def main():
-    """Executa a aplicação conforme o notebook."""
+    load_env_file()  # .env values become the defaults below; flags still win
 
     # Parse argumentos
     parser = argparse.ArgumentParser(
@@ -40,20 +39,24 @@ def main():
     )
     parser.add_argument(
         "--credentials",
-        default=DEFAULT_CREDENTIALS_FILE,
-        help=f"Arquivo JSON com credenciais (padrão: {DEFAULT_CREDENTIALS_FILE})"
+        default=os.environ.get("GOOGLE_CREDENTIALS"),
+        help="Arquivo JSON com credenciais (padrão: GOOGLE_CREDENTIALS do .env)"
     )
     parser.add_argument(
         "--calendar-id",
-        default=DEFAULT_CAL_ID,
-        help="ID do calendário no Google Calendar"
+        default=os.environ.get("GOOGLE_CALENDAR_ID"),
+        help="ID do calendário no Google Calendar (padrão: GOOGLE_CALENDAR_ID do .env)"
     )
     parser.add_argument(
         "--timezone",
-        default=DEFAULT_TIMEZONE,
-        help=f"Fuso horário (padrão: {DEFAULT_TIMEZONE})"
+        default=os.environ.get("TIMEZONE", "America/Belem"),
+        help="Fuso horário (padrão: TIMEZONE do .env ou America/Belem)"
     )
     args = parser.parse_args()
+
+    if not args.credentials or not args.calendar_id:
+        print("❌ Erro: defina GOOGLE_CREDENTIALS e GOOGLE_CALENDAR_ID no .env ou passe --credentials e --calendar-id")
+        return 1
 
     # Verificar se os arquivos existem
     if not Path(args.pdf).exists():
