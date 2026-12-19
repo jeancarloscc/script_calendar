@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Script para executar a aplicação seguindo a lógica do notebook script_calender.ipynb
+Atalho para enviar um cronograma ao Google Calendar com os padrões do .env
+(GOOGLE_CREDENTIALS, GOOGLE_CALENDAR_ID e TIMEZONE).
 
 Este script:
-1. Lê um PDF de cronograma
+1. Lê um PDF ou CSV de cronograma
 2. Extrai os eventos
 3. Envia para o Google Calendar (insert ou update)
 
