@@ -121,3 +121,34 @@ def test_ai_never_sends_even_with_confirm(tmp_path, fake_ai, monkeypatch):
     monkeypatch.setattr("script_calendar.adapters.google_calendar.GoogleCalendarAdapter",
                         lambda *a, **k: pytest.fail("must not send"))
     assert main([str(pdf), "--ai", "--confirm", "--credentials", "x.json", "--calendar-id", "id"]) == 0
+
+
+def test_pdf_without_ai_is_refused_and_never_sends(tmp_path, monkeypatch, capsys):
+    pdf = make_pdf(tmp_path)
+    monkeypatch.setattr("script_calendar.adapters.google_calendar.GoogleCalendarAdapter",
+                        lambda *a, **k: pytest.fail("must not send"))
+    assert main([str(pdf), "--confirm", "--credentials", "x.json", "--calendar-id", "id"]) == 2
+    assert f'agenda "{pdf}" --ai' in capsys.readouterr().out
+
+
+def test_test_connection_needs_no_file(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    used = []
+
+    class FakeAdapter:
+        def __init__(self, **kwargs):
+            used.append(kwargs)
+
+        def test_connection(self):
+            pass
+
+    monkeypatch.setattr("script_calendar.adapters.google_calendar.GoogleCalendarAdapter", FakeAdapter)
+    assert main(["--test-connection", "--credentials", "x.json", "--calendar-id", "id"]) == 0
+    assert used
+
+
+@pytest.mark.parametrize("argv", [[], ["--ai"]])
+def test_missing_file_is_an_error(argv, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit):
+        main(argv)

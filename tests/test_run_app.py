@@ -71,3 +71,12 @@ def test_missing_credentials_or_calendar_stops_before_sending(workdir, monkeypat
     assert run(monkeypatch) == 1
     assert "defina GOOGLE_CREDENTIALS e GOOGLE_CALENDAR_ID" in capsys.readouterr().out
     assert FakeAdapter.instances == []
+
+
+def test_pdf_is_refused_before_sending(workdir, monkeypatch, capsys):
+    (workdir / ".env").write_text("GOOGLE_CREDENTIALS=cred.json\nGOOGLE_CALENDAR_ID=cal-env\n")
+    (workdir / "c.pdf").write_bytes(b"%PDF")
+    monkeypatch.setattr(sys, "argv", ["run_app.py", "--pdf", "c.pdf"])
+    assert run_app.main() == 1
+    assert 'agenda "c.pdf" --ai' in capsys.readouterr().out
+    assert FakeAdapter.instances == []

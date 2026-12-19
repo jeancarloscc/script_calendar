@@ -54,5 +54,4 @@ if __name__ == "__main__":
 
     rc = 0
     rc |= run_module_tests("tests.test_event_service")
-    rc |= run_module_tests("tests.test_pdf_parser")
     sys.exit(rc)
