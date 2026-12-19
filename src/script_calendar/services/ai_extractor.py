@@ -30,6 +30,7 @@ def load_llm_config(path: str = "configs/llm.yaml") -> dict:
         return {
             "model": raw["model"],
             "temperature": float(raw.get("temperature", 0.0)),
+            "thinking_level": raw["thinking_level"],
             "prompt": prompt,
         }
     except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
@@ -49,6 +50,7 @@ def extract_rows_with_ai(pdf_path: str, config: dict) -> list[dict[str, str]]:
             contents=[types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"), config["prompt"]],
             config=types.GenerateContentConfig(
                 temperature=config["temperature"],
+                thinking_config=types.ThinkingConfig(thinking_level=config["thinking_level"]),
                 response_mime_type="application/json",
                 response_schema=list[AiEvent],
             ),

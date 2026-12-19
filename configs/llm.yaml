@@ -1,11 +1,15 @@
-# Configuração da LLM usada por `script-calendar <arquivo.pdf> --ai`.
+# Configuração da LLM usada por `agenda <arquivo.pdf> --ai`.
 # A chave da API NÃO fica aqui: ela vem de GEMINI_API_KEY (ambiente ou .env).
 
 # Nome do modelo Flash gratuito, conforme aparece no Google AI Studio.
-model: PREENCHER-com-o-modelo-do-AI-Studio
+model: gemini-3.8-flash
 
 # Valor baixo deixa a extração mais previsível.
 temperature: 0.1
+
+# Quanto o modelo "pensa" antes de responder. No gemini-3.8-flash, low leva ~70 s
+# no PDF da UFOPA contra ~160 s do padrão. Valores: low, medium, high (minimal não é aceito por ele).
+thinking_level: low
 
 # Instruções enviadas junto com o PDF (relativo à raiz do repositório).
 prompt_file: prompt/cronograma.md
