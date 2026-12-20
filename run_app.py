@@ -1,64 +1,66 @@
 #!/usr/bin/env python3
 """
-Script para executar a aplicação seguindo a lógica do notebook script_calender.ipynb
+Atalho para enviar um cronograma ao Google Calendar com os padrões do .env
+(GOOGLE_CREDENTIALS, GOOGLE_CALENDAR_ID e TIMEZONE).
 
 Este script:
-1. Lê um PDF de cronograma
-2. Extrai os eventos
-3. Envia para o Google Calendar (insert ou update)
+1. Lê um CSV de cronograma (gere o CSV de um PDF com: agenda arquivo.pdf --ai)
+2. Envia os eventos para o Google Calendar (insert ou update)
 
 Uso:
     python run_app.py
     python run_app.py --calendar-id SEU_CALENDAR_ID
-    python run_app.py --pdf outro_arquivo.pdf --calendar-id SEU_CALENDAR_ID
     python run_app.py --pdf eventos.csv
 """
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
-# Configurações padrão do notebook
-DEFAULT_CAL_ID = "efee88ceb2a54a3f701c6ff061fea91c281f5c2ca8dbfd0d2fab7e068c0894fa@group.calendar.google.com"
-DEFAULT_PDF_FILE = "cronogramas/cronograma_ufopa.csv"
-DEFAULT_CREDENTIALS_FILE = "secrets/credencial.json"
-DEFAULT_TIMEZONE = "America/Belem"
+from script_calendar.cli.__main__ import load_env_file
+
+DEFAULT_PDF_FILE = "cronogramas/concurso_ufopa.csv"
 
 
 def main():
-    """Executa a aplicação conforme o notebook."""
+    load_env_file()  # .env values become the defaults below; flags still win
 
     # Parse argumentos
     parser = argparse.ArgumentParser(
-        description="Importar eventos de PDF para Google Calendar"
+        description="Enviar eventos de um CSV para o Google Calendar"
     )
     parser.add_argument(
         "--pdf",
         default=DEFAULT_PDF_FILE,
-        help=f"Arquivo PDF ou CSV (colunas: title,start,end) com cronograma (padrão: {DEFAULT_PDF_FILE})"
+        help=f"Arquivo CSV (colunas: title,start,end,description) com cronograma (padrão: {DEFAULT_PDF_FILE})"
     )
     parser.add_argument(
         "--credentials",
-        default=DEFAULT_CREDENTIALS_FILE,
-        help=f"Arquivo JSON com credenciais (padrão: {DEFAULT_CREDENTIALS_FILE})"
+        default=os.environ.get("GOOGLE_CREDENTIALS"),
+        help="Arquivo JSON com credenciais (padrão: GOOGLE_CREDENTIALS do .env)"
     )
     parser.add_argument(
         "--calendar-id",
-        default=DEFAULT_CAL_ID,
-        help="ID do calendário no Google Calendar"
+        default=os.environ.get("GOOGLE_CALENDAR_ID"),
+        help="ID do calendário no Google Calendar (padrão: GOOGLE_CALENDAR_ID do .env)"
     )
     parser.add_argument(
         "--timezone",
-        default=DEFAULT_TIMEZONE,
-        help=f"Fuso horário (padrão: {DEFAULT_TIMEZONE})"
+        default=os.environ.get("TIMEZONE", "America/Belem"),
+        help="Fuso horário (padrão: TIMEZONE do .env ou America/Belem)"
     )
     args = parser.parse_args()
 
+    if not args.credentials or not args.calendar_id:
+        print("❌ Erro: defina GOOGLE_CREDENTIALS e GOOGLE_CALENDAR_ID no .env ou passe --credentials e --calendar-id")
+        return 1
+
     # Verificar se os arquivos existem
     if not Path(args.pdf).exists():
-        print(f"❌ Erro: arquivo PDF '{args.pdf}' não encontrado")
-        print(f"   Coloque o arquivo PDF no diretório: {Path.cwd()}")
+        print(f"❌ Erro: arquivo '{args.pdf}' não encontrado")
+        print(f"   Coloque o arquivo CSV no diretório: {Path.cwd()}")
         return 1
 
     if not Path(args.credentials).exists():
@@ -68,7 +70,7 @@ def main():
             f"   Coloque o arquivo JSON de credenciais no diretório: {Path.cwd()}")
         return 1
 
-    print(f"📄 PDF: {args.pdf}")
+    print(f"📄 CSV: {args.pdf}")
     print(f"🔑 Credenciais: {args.credentials}")
     print(f"📅 Calendar ID: {args.calendar_id}")
     print(f"🌍 Timezone: {args.timezone}")
@@ -76,7 +78,6 @@ def main():
 
     # Importar os módulos necessários
     try:
-        from script_calendar.services.pdf_parser import extract_table_rows_from_pdf, extract_events, auto_map_from_rows
         from script_calendar.services.csv_reader import extract_events_from_csv
         from script_calendar.adapters.google_calendar import GoogleCalendarAdapter
     except ImportError as e:
@@ -87,32 +88,23 @@ def main():
         print("  pip install -e .")
         return 2
 
-    # 1. Extrair eventos do PDF
-    print("📖 Extraindo eventos do PDF...")
+    # 1. Ler eventos do CSV
+    if not args.pdf.lower().endswith(".csv"):
+        print("❌ Erro: o envio é feito só a partir de CSV. Gere o CSV do PDF com:")
+        print(f'   agenda "{args.pdf}" --ai')
+        return 1
+
+    print("📖 Lendo eventos do CSV...")
     try:
-        if args.pdf.lower().endswith(".csv"):
-            events = extract_events_from_csv(args.pdf)
-        else:
-            rows = extract_table_rows_from_pdf(args.pdf)
-            print(f"   Encontradas {len(rows)} linhas na tabela")
-
-            # Auto-detectar colunas
-            auto_map = auto_map_from_rows(rows)
-            if auto_map:
-                profile = {"mappings": auto_map, "date_parsing": {}, "options": {}}
-                print(f"   Auto-detectado: {auto_map}")
-            else:
-                profile = None
-
-            events = extract_events(rows, profile=profile)
-        print(f"   ✅ {len(events)} eventos extraídos")
+        events = extract_events_from_csv(args.pdf)
+        print(f"   ✅ {len(events)} eventos lidos")
 
     except Exception as e:
         print(f"❌ Erro ao extrair eventos: {e}")
         return 3
 
     if not events:
-        print("⚠️  Nenhum evento encontrado no PDF")
+        print("⚠️  Nenhum evento encontrado no CSV")
         return 0
 
     # Mostrar preview dos eventos

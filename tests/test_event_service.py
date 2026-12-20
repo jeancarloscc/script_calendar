@@ -12,7 +12,7 @@ def test_add_and_list_event():
     repo = InMemoryEventRepository()
     svc = EventService(repo)
 
-    now = datetime.utcnow()
+    now = datetime.now()
     evt = Event(id=str(uuid.uuid4()), title="Test", start=now)
     svc.add_event(evt)
 
@@ -26,7 +26,7 @@ def test_validation_missing_fields():
     repo = InMemoryEventRepository()
     svc = EventService(repo)
 
-    now = datetime.utcnow()
+    now = datetime.now()
     # missing id
     try:
         evt = Event(id="", title="x", start=now)

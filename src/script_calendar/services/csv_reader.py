@@ -1,7 +1,7 @@
-"""Read events from a CSV file with the columns `title`, `start` and `end`.
+"""Read events from a CSV file with the columns `title`, `start`, `end` and `description`.
 
 `start`/`end` use ISO format: `YYYY-MM-DD` for all-day events or
-`YYYY-MM-DDTHH:MM` for timed events. `end` is optional; extra columns are ignored.
+`YYYY-MM-DDTHH:MM` for timed events. `end` and `description` are optional; extra columns are ignored.
 """
 from __future__ import annotations
 
@@ -27,5 +27,6 @@ def extract_events_from_csv(path: str) -> List[Event]:
             else:
                 end = start
             events.append(Event(id=str(uuid.uuid4()),
-                          title=row["title"].strip(), start=start, end=end))
+                          title=row["title"].strip(), start=start, end=end,
+                          description=(row.get("description") or "").strip()))
     return events
